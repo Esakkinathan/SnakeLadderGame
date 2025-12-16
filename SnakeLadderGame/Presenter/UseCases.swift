@@ -10,8 +10,8 @@ struct AddPlayerUseCase {
     init(game: GameProtocol){
         self.game = game
     }
-    func execute(playerId id: PlayerIds, playerName name: String){
-        game.addPlayer(playerId: id, playerName: name)
+    func execute(of player: Player){
+        game.addPlayer(of: player )
     }
 }
 
@@ -43,22 +43,25 @@ struct MovePlayerUseCase {
         if movedPosition > GameData.cellCount{
             movedPosition = (GameData.cellCount * 2) - movedPosition
         }
-        movedPosition = applySnakeOrLadder(player: player, position: movedPosition)
+        
+        var isSnake = game.checkPositionOfSnakeOrLadder(position: movedPosition, symbol: Symbol.snake)
+        var isLadder = game.checkPositionOfSnakeOrLadder(position: movedPosition, symbol: Symbol.ladder)
+        
+        if isSnake || isLadder{
+            movedPosition = movedPlayerPosition(player: player, position: movedPosition, symbol: isSnake ? Symbol.snake : Symbol.ladder)
+        }
+
         player.currentPosition = movedPosition
         delegate?.didMovePlayer(player: player, to: movedPosition)
     }
     
-    private func applySnakeOrLadder(player: Player, position: Position) -> Position {
-        var currentPosition = position
-        if let toPosition = game.checkForSnakeOrLadder(positionMap: game.snakes, position: currentPosition) {
-            delegate?.didHitSnake(player: player, from: currentPosition, to: toPosition)
-            currentPosition = toPosition
+    private func movedPlayerPosition(player: Player, position: Position, symbol: Symbol) -> Position{
+        switch symbol{
+        case .snake:
+            return game.snakes[position]!
+        case .ladder:
+            return game.ladders[position]!
         }
-        else if let toPosition = game.checkForSnakeOrLadder(positionMap: game.ladders, position: currentPosition) {
-            delegate?.didClimbLadder(player: player, from: currentPosition, to: toPosition)
-            currentPosition = toPosition
-        }
-        return currentPosition
     }
 }
 
