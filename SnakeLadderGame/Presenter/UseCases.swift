@@ -5,78 +5,57 @@
 //  Created by Esakkinathan B on 13/12/25.
 //
 
-struct AddPlayerUseCase {
-    var game: GameProtocol
-    init(game: GameProtocol){
-        self.game = game
-    }
-    func execute(of player: Player){
-        game.addPlayer(of: player )
-    }
-}
-
-struct MovePlayerUseCase {
-    var game: GameProtocol
-    weak var delegate: DomainDelegate?
-    init(game: GameProtocol, delegate: DomainDelegate?){
-        self.game = game
-        self.delegate = delegate
-    }
+extension BasePresenter {
     
-    func execute(player: Player, steps: Int) {
+    func movePlayerUseCase(player: Player, rolledValue: Int) {
         player.rolledTimes += 1
         
         if !player.hasStarted {
-            if steps != 1 {
-                delegate?.didSkipTurn(reason: player.description + "needs value 1 to start the game")
+            if rolledValue != 1 {
+                view?.printMessage(player.description + "needs value 1 to start the game")
                 return
             }
         }
-        var movedPosition = player.currentPosition + steps
         
-        if movedPosition == GameData.cellCount {
+        var movedPosition = player.currentPosition + rolledValue
+        
+        if movedPosition == game.cellCount {
             player.winningOrder = 0
             player.currentPosition = movedPosition
             return
         }
         
-        if movedPosition > GameData.cellCount{
-            movedPosition = (GameData.cellCount * 2) - movedPosition
+        if movedPosition > game.cellCount{
+            movedPosition = (game.cellCount * 2) - movedPosition
         }
         
-        var isSnake = game.checkPositionOfSnakeOrLadder(position: movedPosition, symbol: Symbol.snake)
-        var isLadder = game.checkPositionOfSnakeOrLadder(position: movedPosition, symbol: Symbol.ladder)
+        let isSnake = game.checkPositionOfSnakeOrLadder(of: movedPosition, Symbol.snake)
+        let isLadder = game.checkPositionOfSnakeOrLadder(of: movedPosition, Symbol.ladder)
         
         if isSnake || isLadder{
-            movedPosition = movedPlayerPosition(player: player, position: movedPosition, symbol: isSnake ? Symbol.snake : Symbol.ladder)
+            movedPosition = movePlayerPosition(player: player, fromPosition: movedPosition, symbol: isSnake ? Symbol.snake : Symbol.ladder)
         }
 
         player.currentPosition = movedPosition
-        delegate?.didMovePlayer(player: player, to: movedPosition)
+        view?.printMessage(player.description + "moved to \(player.currentPosition)")
     }
     
-    private func movedPlayerPosition(player: Player, position: Position, symbol: Symbol) -> Position{
-        switch symbol{
+    private func movePlayerPosition(player: Player, fromPosition: Position, symbol: Symbol) -> Position {
+        var toPosition: Position?
+        
+        switch symbol {
         case .snake:
-            return game.snakes[position]!
+            toPosition = getSnakes()[fromPosition]!
         case .ladder:
-            return game.ladders[position]!
+            toPosition = getLadders()[fromPosition]!
         }
-    }
-}
-
-
-struct SortWinnersUseCase {
-    private let game: GameProtocol
-    weak var delegate: DomainDelegate?
-    
-    init(game: GameProtocol, delegate: DomainDelegate?) {
-        self.game = game
-        self.delegate = delegate
+        
+        view?.printMessage(player.description + symbol.getMessage + " from \(fromPosition) to \(toPosition!) \n")
+        return toPosition!
     }
     
-    func execute() {
+    func sortWinnersUseCase() {
         game.players.sort { $0.winningOrder! < $1.winningOrder! }
-        delegate?.didSortWinners(players: game.players)
+        view?.printWinners(winners: getPlayers())
     }
 }

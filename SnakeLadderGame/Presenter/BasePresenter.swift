@@ -11,44 +11,31 @@ protocol ViewProtocol: AnyObject {
     func printPlayers(players: [Player])
     func printWinners(winners: [Player])
     func printPlayerVsComputer(winner: Player, loser: Player)
-    func printBoard(snakes: PositionMap, ladders: PositionMap, players: [Player])
+    func printBoard(snakes: PositionMap, ladders: PositionMap, players: [Player], boardSize: Int)
     func printMessage(_ message: String)
     
-    func readPlayerName(id: PlayerIds)
+    func readPlayerName(id: PlayerId)
     func readNumberOfPlayers()
-    func askRollDice(player: Player)
+    func showToRollDiceOrQuit(player: Player)
+}
 
-    
-}
-protocol PresenterDomainProtocol: AnyObject {
-    var game: GameProtocol {get}
-    var dice: Dice {get}
-    var addPlayerUseCase: AddPlayerUseCase {get}
-    var movePlayerUseCase: MovePlayerUseCase {get}
-    var sortWinnersUseCase: SortWinnersUseCase {get}
-    func rollDice(for player: Player) -> Int
-    func getPlayers() -> [Player]
-    func getSnakes() -> PositionMap
-    func getLadders() -> PositionMap
-}
 protocol Presenter {
-    var domain: PresenterDomainProtocol {get}
-
+    var game: GameProtocol {get}
     func initialize()
-    func start()
+    func execute()
     func quit()
 
 }
 
-class BasePresenter: Presenter,PresenterProtocol, DomainDelegate {
-    
+class BasePresenter: Presenter {
     weak var view: ViewProtocol?
-    var domain: PresenterDomainProtocol
+    var game: GameProtocol
     var playerCount: Int = 0
     var playersWon: Int = 0
-    init(view: ViewProtocol? = nil, domain: PresenterDomainProtocol) {
+    
+    init(view: ViewProtocol? = nil, game: GameProtocol) {
         self.view = view
-        self.domain = domain
+        self.game = game
     }
     
     func initialize() {
@@ -58,27 +45,28 @@ class BasePresenter: Presenter,PresenterProtocol, DomainDelegate {
             Press \"[Enter]\" to roll dice
             Press Q to quit the game
             Lets play the game....!
-
+            
             """
         view?.printMessage(message)
     }
     
-    func start() {
-        view?.printPlayers(players: domain.getPlayers())
+    func execute() {
+        view?.printPlayers(players: getPlayers())
     }
     func quit() {
         view?.printMessage("\n-----Game Ends-----\nThank You For Playing")
         exit(0)
     }
+}
+extension BasePresenter: PresenterProtocol{
     
-    // Console View Delegate methods implementations
     func didRequestQuit() {
         quit()
     }
     
     func didRequestPlayersCount(_ input: String) {
         do{
-            let count = try CountValidator().validateInteger(input: input)
+            let count = try CountValidator().validate(input)
             playerCount = count
         } catch {
             view?.printMessage("Error Occured: \(error.localizedDescription)\n Restart the game")
@@ -87,42 +75,32 @@ class BasePresenter: Presenter,PresenterProtocol, DomainDelegate {
         
     }
 
-    func didRequestPlayerName(for id: PlayerIds, playerName name: String) {
+    func didRequestPlayerName(for id: PlayerId, playerName name: String) {
         do{
-            let playerName = try NameValidator().validate(input: name)
-            domain.addPlayerUseCase.execute(playerId: id, playerName: playerName)
+            let playerName = try NameValidator().validate(name)
+            game.addPlayer(of: Player(playerId: id, playerName: playerName))
         } catch {
             view?.printMessage("Error Occured: \(error.localizedDescription)\n Restart the game")
             quit()
         }
     }
     func didRequestRollDice(for player: Player){}
+}
 
-    
-    //Domain View Delegate methods implementation
-    
-    func didRollDice(player: Player, value: Int){
-        view?.printMessage(player.description + "rolled \(Symbols.dice): \(value)")
-    }
-    
-    func didHitSnake(player: Player, from: Position, to: Position){
-        view?.printMessage(player.description + "hit by snake 🐍 moved from \(from) to \(to) \n")
-    }
-    
-    func didClimbLadder(player: Player, from: Position, to: Position){
-        view?.printMessage(player.description + "get a ladder 🪜 moved from \(from) to \(to) \n")
-    }
-    
-    func didSkipTurn( reason: String){
-        view?.printMessage(reason)
-    }
-    
-    func didMovePlayer(player: Player, to: Position){
-        view?.printMessage(player.description + "moved to \(to)")
-    }
-    
-    func didSortWinners(players: [Player]){
-        view?.printWinners(winners: players)
-    }
 
+extension BasePresenter{
+    func getPlayers() -> [Player] {
+        return game.players
+    }
+    
+    func getSnakes() -> PositionMap {
+        return game.board.snakes
+    }
+    
+    func getLadders() -> PositionMap {
+        return game.board.ladders
+    }
+    func rollDice() -> Int {
+        return game.board.dice.roll()
+    }
 }

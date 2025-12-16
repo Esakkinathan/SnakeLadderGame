@@ -10,18 +10,15 @@ class PlayerVsComputerPresenter: BasePresenter {
 
     override func initialize() {
         super.initialize()
-        let id = PlayerIds.allCases[0]
+        let id = PlayerId.getDefaultPlayerID()
         view?.readPlayerName(id: id)
-        domain.addPlayerUseCase.execute(playerId: PlayerIds.BOT, playerName: GameData.botName)
-        playerCount = 2
+        game.addPlayer(of: Player(playerId: PlayerId.getBotId(), playerName: GameData.botName))
     }
         
-    override func start() {
-        super.start()
-        let gameLoop = GameLoop(domain: domain, view: view ?? nil , isVsComputer: true, playerCount: playerCount)
-        gameLoop.run()
-        
-        let players = domain.getPlayers()
+    override func execute() {
+        super.execute()
+        executeGameLoop(isVsComputer: true)
+        let players = getPlayers()
         let winner = players[0].hasWon ? players[0] : players[1]
         let loser = players[1].hasWon ? players[0] : players[1]
         view?.printPlayerVsComputer(winner: winner, loser: loser)

@@ -5,82 +5,66 @@
 //  Created by Esakkinathan B on 11/12/25.
 //
 
-class GameLoop {
-    private let domain: PresenterDomainProtocol
-    private weak var view: ViewProtocol?
-    private let isVsComputer: Bool
-    private var playersWon: Int = 0
-    private let playerCount: Int
-    
-    init(domain: PresenterDomainProtocol, view: ViewProtocol? = nil, isVsComputer: Bool, playerCount: Int) {
-        self.domain = domain
-        self.view = view
-        self.isVsComputer = isVsComputer
-        self.playerCount = playerCount
-    }
-    
-    func run() {
-        let players = domain.getPlayers()
-        while playersWon <  playerCount {
+extension BasePresenter {
+        
+    func executeGameLoop(isVsComputer: Bool) {
+        let players = getPlayers()
+
+        while game.playersWon < game.playerCount {
             for player in players {
+                
                 if player.hasWon {
-                    if isVsComputer {
-                        return
-                    }
                     continue
                 }
-                
-                if !isVsComputer && player.id != PlayerIds.BOT {
-                    view?.askRollDice(player: player)
-                }                 
-                let rolledValue = domain.rollDice(for: player)
-                domain.movePlayerUseCase.execute(player: player, steps: rolledValue)
-                
-                if player.hasWon {
-                    if isVsComputer {
-                        return
-                    }
 
-                    player.winningOrder = playersWon + 1
-                    playersWon += 1
-                    continue
-                }
-                
-                if rolledValue == 6 {
-                    view?.printMessage("\(player.description) gets another chance to roll the \(Symbols.dice)")
-                    extraTurn(for: player, count: 1)
+                playTurn(for: player, isVsComputer: isVsComputer, extraCount: 0)
+
+                if player.hasWon && isVsComputer {
+                    return
                 }
             }
+
             view?.printPlayers(players: players)
-            view?.printBoard(snakes: domain.getSnakes(), ladders: domain.getLadders(), players: players)
-        }
-    }
-        
-    func extraTurn(for player: Player, count: Int) {
-        if count >= 3 {
-            return
-        }
-        if !isVsComputer && player.id != PlayerIds.BOT {
-            view?.askRollDice(player: player)
-        }
-
-        let rolledValue = domain.rollDice(for: player)
-        
-        domain.movePlayerUseCase.execute(player: player, steps: rolledValue)
-        
-        if player.hasWon {
-            if isVsComputer {
-                return
-            }
-            player.winningOrder = playersWon + 1
-            playersWon += 1
-            return
-        }
-        
-        if rolledValue == 6 {
-            view?.printMessage("\(player.description) gets another chance to roll the \(Symbols.dice)")
-            extraTurn(for: player, count: count+1)
+            view?.printBoard(snakes: getSnakes(), ladders: getLadders(), players: players, boardSize: game.boardSize)
         }
     }
     
+    func checkWin(for player: Player, isVsComputer: Bool) -> Bool {
+        guard player.hasWon else { return false }
+
+        if isVsComputer {
+            return true
+        }
+
+        player.winningOrder = playersWon + 1
+        playersWon += 1
+        return true
+    }
+    
+    func playTurn(for player: Player, isVsComputer: Bool, extraCount: Int) {
+
+        if extraCount >= 3 { return }
+
+        
+        if !isVsComputer && player.id != PlayerId.getBotId() {
+            view?.showToRollDiceOrQuit(player: player)
+        }
+        
+        let rolledValue = rollDice()
+        
+        view?.printMessage(player.description + "rolled \(Symbol.dice): \(rolledValue)")
+        
+        movePlayerUseCase(player: player, rolledValue: rolledValue)
+
+        if checkWin(for: player, isVsComputer: isVsComputer) {
+            return
+        }
+
+        if rolledValue == 6 {
+            view?.printMessage(
+                "\(player.description) gets another chance to roll the \(Symbol.dice)"
+            )
+            playTurn(for: player, isVsComputer: isVsComputer, extraCount: extraCount + 1)
+        }
+    }
 }

@@ -41,65 +41,63 @@ enum GameError: Error, LocalizedError {
     }
 }
 
-protocol Validator {
-    associatedtype Item
-    func validateStringIsEmpty(input: String) throws -> Item
-}
+class BaseValidator {
 
-
-
-class BaseValidator: Validator{
-    typealias Item = String
-    
-    func validateStringIsEmpty(input: String) throws -> Item {
-        let data = input.trimmingCharacters(in: .whitespaces)
-        if data.isEmpty {
+    func trimmed(_ input: String) throws -> String {
+        let value = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else {
             throw GameError.emptyInput
         }
-        return data
+        return value
     }
-    func validateIsInteger(input: String) throws -> Int{
-        let data = try validateStringIsEmpty(input: input)
-        guard let number = Int(data) else {
-           throw GameError.nonNumericInput
-       }
+
+    func integer(from input: String) throws -> Int {
+        let value = try trimmed(input)
+        guard let number = Int(value) else {
+            throw GameError.nonNumericInput
+        }
         return number
     }
 }
 
-class CountValidator: BaseValidator {
-    
-    func validateCount(input: String)throws -> Int {
-        let count = try super.validateIsInteger(input: input)
-        if count > 4 || count < 1  {
+final class CountValidator: BaseValidator {
+
+    func validate(_ input: String) throws -> Int {
+        let count = try integer(from: input)
+        if count < 1 || count > 4 {
             throw GameError.valueOutOfRange
         }
         return count
     }
 }
 
-class ChoiceValidator: BaseValidator {
-    func validateChoice(input: String) throws -> Int{
-        let choice = try super.validateIsInteger(input: input)
-        if choice < 1 || choice > 3{
+
+final class ChoiceValidator: BaseValidator {
+
+    func validate(_ input: String) throws -> Int {
+        let choice = try integer(from: input)
+        if choice < 1 || choice > 1 {
             throw GameError.invalidChoice
         }
         return choice
     }
 }
 
-class NameValidator: BaseValidator {
-    func validateName(input: String) throws -> String {
-        let name = try super.validateStringIsEmpty(input: input)
-        guard name.count > 4 else {
-            throw GameError.usernameTooShort
+final class NameValidator: BaseValidator {
+
+    func validate(_ input: String) throws -> String {
+        let name = try trimmed(input)
+
+        guard (4...8).contains(name.count) else {
+            throw name.count < 4
+                ? GameError.usernameTooShort
+                : GameError.usernameTooLong
         }
-        guard name.count < 8 else {
-            throw GameError.usernameTooLong
-        }
-        guard name.first!.isLetter else {
+
+        guard let firstChar = name.first, firstChar.isLetter else {
             throw GameError.usernameMustStartWithLetter
         }
+
         return name
     }
 }

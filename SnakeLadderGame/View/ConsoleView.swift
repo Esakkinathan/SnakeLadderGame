@@ -6,7 +6,7 @@
 //
 
 protocol PresenterProtocol: AnyObject {
-    func didRequestPlayerName(for id: PlayerIds, playerName name: String)
+    func didRequestPlayerName(for id: PlayerId, playerName name: String)
     func didRequestPlayersCount(_ input: String)
     func didRequestRollDice(for player: Player)
     func didRequestQuit()
@@ -26,16 +26,15 @@ class ConsoleView: ViewProtocol {
         print(message)
     }
         
-    func printBoard(snakes: PositionMap, ladders: PositionMap, players: [Player]) {
+    func printBoard(snakes: PositionMap, ladders: PositionMap, players: [Player], boardSize: Int) {
 
         let cellWidth = 7
-        let boardSize = GameData.boardSize
 
         var playerSymbolsAtPosition: [Int: String] = [:]
 
         for player in players where !player.hasWon {
             let pos = player.currentPosition
-            playerSymbolsAtPosition[pos, default: ""] += player.id.rawValue + " "
+            playerSymbolsAtPosition[pos, default: ""] += "\(player.id) "
         }
 
         for row in (0..<boardSize).reversed() {
@@ -48,16 +47,16 @@ class ConsoleView: ViewProtocol {
                 let cellSymbol: String
 
                 if let to = snakes[position] {
-                    cellSymbol = Symbols.snake + "->" + "\(to)"
+                    cellSymbol = Symbol.snake.rawValue + "\(to)"
                 }
                 else if let to = ladders[position] {
-                    cellSymbol = Symbols.ladder + "->" + "\(to)"
+                    cellSymbol = Symbol.ladder.rawValue  + "\(to)"
                 }
                 else if let playerSymbol = playerSymbolsAtPosition[position] {
-                    cellSymbol = playerSymbol
+                    cellSymbol = playerSymbol + "\(position)"
                 }
                 else {
-                    cellSymbol = Symbols.empty
+                    cellSymbol = Symbol.empty + "\(position)"
                 }
 
                 cells.append(cellSymbol.padding(toLength: cellWidth, withPad: " ", startingAt: 0))
@@ -83,14 +82,14 @@ class ConsoleView: ViewProtocol {
     
     func printPlayerVsComputer(winner: Player, loser: Player) {
         print("\n-----Result-----")
-        print(winner.description + "Won the Game...! rolled \(Symbols.dice) for \(winner.rolledTimes) times.")
-        print(loser.description + "Loss the Game...! rolled \(Symbols.dice) for \(loser.rolledTimes) times.")
+        print(winner.description + "Won the Game...! rolled \(Symbol.dice) for \(winner.rolledTimes) times.")
+        print(loser.description + "Loss the Game...! rolled \(Symbol.dice) for \(loser.rolledTimes) times.")
     }
     
     func printWinners(winners: [Player]) {
         print("----Winners----")
         winners.forEach{
-            print($0.description + "rolled \(Symbols.dice) for \($0.rolledTimes) times, secured position: \($0.winningOrder!) ")
+            print($0.description + "rolled \(Symbol.dice) for \($0.rolledTimes) times, secured position: \($0.winningOrder!) ")
         }
     }
     
@@ -102,15 +101,15 @@ class ConsoleView: ViewProtocol {
         
     }
     
-    func readPlayerName(id: PlayerIds) {
-        print("Enter Player \(id.rawValue) Name: ")
+    func readPlayerName(id: PlayerId) {
+        print("Enter Player \(id) Name: ")
         if let input = readLine()?.trimmingCharacters(in: .whitespacesAndNewlines) {
             delegate.didRequestPlayerName(for: id, playerName: input)
         }
     }
     
-    func askRollDice(player: Player) {
-        print("\(player.description) press enter to roll the \(Symbols.dice)! or press \'Q\' and enter to quit")
+    func showToRollDiceOrQuit(player: Player) {
+        print("\(player.description) press enter to roll the \(Symbol.dice)! or press \'Q\' and enter to quit")
 //        if let input = readLine()?.trimmingCharacters(in: .whitespacesAndNewlines).uppercased() {
 //            if input == "Q" {
 //                delegate.didRequestQuit()

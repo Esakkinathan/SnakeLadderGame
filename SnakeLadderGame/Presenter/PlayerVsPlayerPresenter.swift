@@ -14,15 +14,15 @@ class PlayerVsPlayerPresenter: BasePresenter {
         super.initialize()
         view?.readNumberOfPlayers()
         for ind in 0..<playerCount {
-            let id = PlayerIds.allCases[ind]
+            let id = PlayerId.allCases[ind]
             view?.readPlayerName(id: id)
         }
     }
     
-    override func start() {
-        let gameLoop = GameLoop(domain: domain, view: view ?? nil , isVsComputer: false, playerCount: playerCount)
-        gameLoop.run()
-        domain.sortWinnersUseCase.execute()
+    override func execute() {
+        super.execute()
+        executeGameLoop(isVsComputer: false)
+        sortWinnersUseCase()
         quit()
     }
 }
